@@ -14,12 +14,13 @@ return new class extends Migration
         Schema::create('ccstudios_contents', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('user_id');
+            $table->string('cloudinary_public_id')->unique()->nullable();
             $table->string('video_name');
-            $table->string('video_name_identifier');
+            $table->string('video_name_identifier')->unique()->nullable()->default(NULL);
             $table->string('thumbnail')->nullable()->default(NULL);
             $table->string('video_stream_path');
-            $table->json('video_meta_details');
-            $table->string('video_status')->nullable()->default(NULL);
+            $table->json('video_meta_details')->nullable()->default(NULL);
+            $table->enum('video_status',['pending','processing','ready','failed'])->default('pending');
             $table->string('video_status_msg')->nullable()->default(NULL);
             $table->timestamps();
             $table->softDeletes();

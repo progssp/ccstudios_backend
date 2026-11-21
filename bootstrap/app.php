@@ -28,6 +28,9 @@ return Application::configure(basePath: dirname(__DIR__))
         ],
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->validateCsrfTokens(except: [
+            '/system/api/v1/user/webhooks/cloudinary',
+        ]);
         $middleware->alias([
             "check.token_in_cookie" => \App\Http\Middleware\CheckTokenInCookie::class,
         ]);

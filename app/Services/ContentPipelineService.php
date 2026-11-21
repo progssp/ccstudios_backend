@@ -52,6 +52,24 @@ class ContentPipelineService
         
     }
 
+
+    public function addContentInDatabase(array $request_data){
+        $this->new_record = CcstudiosContent::create([
+            'user_id'               => $request_data['context']['custom']['user_id'],
+            'cloudinary_public_id'  => $request_data['public_id'],
+            'video_name'            => $request_data['display_name'],
+            'video_name_identifier' => $request_data['display_name'],
+            'video_stream_path'     => $request_data['playback_url'],
+            'video_status'          => 'processing',
+        ]);
+
+        $this->update_status->update(
+            $request_data['context']['custom']['user_id'],
+            $this->new_record,
+            "successfully uploaded"
+        );
+    }
+
     public function saveToDatabase(){
         $new_content = new CcstudiosContent();
         $new_content->user_id = $this->request_data['user']->id;

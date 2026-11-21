@@ -3,6 +3,9 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+
+#[Fillable(['user_id', 'cloudinary_public_id', 'video_name','video_name_identifier','video_stream_path','video_status'])]
 
 class CcstudiosContent extends Model
 {

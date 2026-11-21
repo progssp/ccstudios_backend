@@ -26,6 +26,8 @@ Route::prefix('v1')->group(function(){
 
         Route::middleware(['check.token_in_cookie','auth:api'])->group(function(){
             
+            Route::post('/content-signature',[ContentController::class,'generateSignature'])->name('get_content_signature');
+        
             Route::post('/check-auth',[UserController::class,'check_auth']);
             Route::post('/upload',[ContentController::class,'upload']);
             Route::post('/get-user-content', [ContentController::class,'get_user_content']);
@@ -35,6 +37,8 @@ Route::prefix('v1')->group(function(){
 
             Route::post('push-test-notification', [UserController::class, 'push_test_notification']);
         });
+
+        Route::post('/webhooks/cloudinary', [ContentController::class, 'handle_webhook'])->name('webhooks.cloudinary');
 
     });
 

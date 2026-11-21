@@ -11,15 +11,114 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use App\Jobs\ProcessContentJob;
 use App\Services\ContentPipelineService;
+use App\Services\UpdateStatusService;
 use App\Exceptions\GetResolutionException;
 use App\Exceptions\CreatePlaylistException;
 use App\Exceptions\UploadToBucketException;
 use Illuminate\Support\Facades\Log;
 use App\Models\CcstudiosContent;
 use Exception;
+use Cloudinary\Configuration\Configuration;
+use Cloudinary\Api\Upload\UploadApi;
 
 class ContentController extends Controller
 {
+    private ContentPipelineService $contentPipeline;
+    private UpdateStatusService $update_status_service;
+    
+
+    public function __construct(ContentPipelineService $contentPipeline,UpdateStatusService $update_status_service)
+    {
+        $this->contentPipeline = $contentPipeline;
+        $this->update_status_service = $update_status_service;;
+    }
+
+    public function generateSignature(Request $request){
+        Configuration::instance(env('CLOUDINARY_URL'));
+        $config = Configuration::instance();
+
+        $cloudName = $config->cloud->cloudName;
+        $apiKey = $config->cloud->apiKey;
+        $api_Secret = env('CLOUDINARY_API_SECRET');
+
+        $userId = Auth::user()->id;
+
+        $timestamp = time();
+        $webhook_url = route('webhooks.cloudinary');
+
+        $paramsToSign = [
+            'context' => "user_id={$userId}",
+            'eager' => 'sp_auto/m3u8',
+            'eager_async' => 'true',
+            'eager_notification_url' => $webhook_url,
+            'folder' => 'ccs_contents',
+            'notification_url' => $webhook_url,
+            'timestamp' => $timestamp,
+        ];
+
+        $signParts = [];
+        foreach($paramsToSign as $key => $value){
+            $signParts[] = "$key=$value";
+        }
+
+        $stringToSign = implode('&',$signParts) . $api_Secret;
+        
+        $signature = sha1($stringToSign);
+
+        return response()->json([
+            'cloud_name' => env('CLOUDINARY_CLOUD_NAME'),
+            'api_key' => env('CLOUDINARY_API_KEY'),
+            'timestamp' => $timestamp,
+            'signature' => $signature,
+            'params' => $paramsToSign          
+        ]);
+    }
+
+    public function handle_webhook(Request $request){
+        
+        // verify cloudinary webhook signature
+        $payload = $request->getContent();
+        Log::info("payload");
+        Log::info($payload);
+        $timestamp = $request->header('X-Cld-Timestamp');
+        $signature = $request->header('X-Cld-Signature');
+        $expected = sha1($payload . $timestamp . env('CLOUDINARY_API_SECRET'));
+
+        if(!hash_equals($expected,(string) $signature)){
+            Log::info('invalid signature');
+            return response()->json([
+                'msg' => 'invalid signature',
+            ]);   
+        }
+
+        $data = $request->all();
+        Log::info("all request data");
+        Log::info($data);
+        $type = $data['notification_type'] ?? '';
+        $publicId = $data['public_id'] ?? null;
+
+        if($type === "upload"){
+            $this->contentPipeline->addContentInDatabase($data);
+
+        }
+        if($type === "eager"){
+            $video = CcstudiosContent::where('cloudinary_public_id',$publicId)->first();
+            if($video){
+                $video->update(['video_status' => 'ready']);
+                $this->update_status_service->update(
+                    $video->user_id,
+                    $video,
+                    "successfully processed"
+                );
+            }
+        }
+        
+
+        return response()->json([
+            'status' => true,
+            'msg' => 'got handle webhook',
+        ]);
+    }
     
     public function upload(Request $request){
                 
