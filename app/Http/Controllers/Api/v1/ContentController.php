@@ -34,6 +34,8 @@ class ContentController extends Controller
     }
 
     public function generateSignature(Request $request){
+        $type = $request->query('type', 'video');
+
         Configuration::instance(env('CLOUDINARY_URL'));
         $config = Configuration::instance();
 
@@ -46,15 +48,22 @@ class ContentController extends Controller
         $timestamp = time();
         $webhook_url = route('webhooks.cloudinary');
 
-        $paramsToSign = [
-            'context' => "user_id={$userId}",
-            'eager' => 'sp_auto/m3u8',
-            'eager_async' => 'true',
-            'eager_notification_url' => $webhook_url,
-            'folder' => 'ccs_contents',
-            'notification_url' => $webhook_url,
-            'timestamp' => $timestamp,
-        ];
+        // Compress & resize thumbnails on upload (max 800px wide, auto quality, WebP/AVIF)
+        if ($type === 'image') {
+            $paramsToSign['timestamp'] = $timestamp;
+            $paramsToSign['transformation'] = 'c_limit,w_800,q_auto,f_auto';
+        }
+        else{
+            $paramsToSign = [
+                'context' => "user_id={$userId}",
+                'eager' => 'sp_auto/m3u8',
+                'eager_async' => 'true',
+                'eager_notification_url' => $webhook_url,
+                'folder' => 'ccs_contents',
+                'notification_url' => $webhook_url,
+                'timestamp' => $timestamp,
+            ];
+        }
 
         $signParts = [];
         foreach($paramsToSign as $key => $value){
@@ -168,6 +177,45 @@ class ContentController extends Controller
             'output_file_path' => $absOutputDir,
         ]);
        
+    }
+
+    public function edit_content(Request $request){
+                
+        $validator = Validator::make($request->all(),[
+            'thumbnail' => 'nullable|string',
+            'video_name' => 'required',
+            'video_desc' => 'required',
+        ]);
+        if($validator->fails()){
+            return response()->json(['status'=>false,'errors'=>$validator->errors()]);
+        }
+
+        $data = [
+            'video_name' => $request->input('video_name'),
+            'video_meta_details' => ['video_desc' => $request->input('video_desc')],
+        ];
+        if($request->filled('thumbnail')){
+            $data['thumbnail'] = $request->input('thumbnail');
+        }
+        
+        $content = CcstudiosContent::where('id',$request->input('video_id'))->first();
+        $content->update($data);
+
+        return response()->json([
+            'status' => true,
+            'msg' => 'Data saved',
+        ]);
+    }
+
+    public function delete_content(Request $request){
+        
+        $content = CcstudiosContent::where('id',$request->input('video_id'))->first();
+        $content->delete();
+
+        return response()->json([
+            'status' => true,
+            'msg' => 'Data deleted',
+        ]);
     }
 
     public function get_all_content(Request $request){

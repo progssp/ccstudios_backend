@@ -30,6 +30,8 @@ Route::prefix('v1')->group(function(){
         
             Route::post('/check-auth',[UserController::class,'check_auth']);
             Route::post('/upload',[ContentController::class,'upload']);
+            Route::post('/edit-content',[ContentController::class,'edit_content']);
+            Route::post('/delete-content',[ContentController::class,'delete_content']);
             Route::post('/get-user-content', [ContentController::class,'get_user_content']);
 
             Route::post('logout', [UserController::class, 'logout']);
